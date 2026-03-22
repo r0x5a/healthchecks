@@ -33,6 +33,7 @@ register_converter(SHA1Converter, "sha1")
 uuid_urls = [
     path("", views.ping),
     path("fail", views.ping, {"action": "fail"}),
+    path("push", views.ping, {"action": "push"}),
     path("start", views.ping, {"action": "start"}),
     path("log", views.ping, {"action": "log"}),
     path("<int:exitstatus>", views.ping),
@@ -40,6 +41,7 @@ uuid_urls = [
 
 slug_urls = [
     path("fail", views.ping_by_slug, {"action": "fail"}),
+    path("push", views.ping_by_slug, {"action": "push"}),
     path("start", views.ping_by_slug, {"action": "start"}),
     path("log", views.ping_by_slug, {"action": "log"}),
     path("<int:exitstatus>", views.ping_by_slug),

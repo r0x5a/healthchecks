@@ -132,3 +132,18 @@ class StatusSingleTestCase(BaseTestCase):
         self.assertEqual(doc["status"], "up")
         self.assertEqual(doc["updated"], str(p.created.timestamp()))
         self.assertIn("label-log", doc["events"])
+
+    def test_it_handles_push_event(self) -> None:
+        p = Ping.objects.create(owner=self.check, kind="push", n=1)
+        self.check.status = "up"
+        self.check.last_ping = p.created
+        self.check.save()
+
+        self.client.login(username="alice@example.org", password="password")
+        r = self.client.get(self.url)
+        doc = r.json()
+
+        self.assertEqual(doc["status"], "up")
+        self.assertEqual(doc["updated"], str(p.created.timestamp()))
+        self.assertIn("label-warning", doc["events"])
+        self.assertIn("Push", doc["events"])

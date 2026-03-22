@@ -195,6 +195,19 @@ class PingTestCase(BaseTestCase):
         self.assertEqual(flip.new_status, "down")
         self.assertEqual(flip.reason, "fail")
 
+    def test_push_endpoint_works(self) -> None:
+        r = self.client.get(self.url + "/push")
+        self.assertEqual(r.status_code, 200)
+
+        self.check.refresh_from_db()
+        self.assertEqual(self.check.status, "new")
+        self.assertTrue(self.check.last_ping)
+
+        ping = Ping.objects.get()
+        self.assertEqual(ping.kind, "push")
+
+        self.assertFalse(Flip.objects.exists())
+
     def test_start_endpoint_works(self) -> None:
         last_ping = now() - td(hours=2)
         self.check.last_ping = last_ping

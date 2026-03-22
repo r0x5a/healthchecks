@@ -32,15 +32,18 @@ class Slackalike(HttpTransport):
         check = flip.owner
         name = check.name_then_code()
         fields = SlackFields()
+        title_status = flip.new_status.upper()
+        if flip.new_status == "down" and flip.reason == "push":
+            title_status = "SEEKING ATTENTION"
         result: JSONDict = {
             "username": settings.SITE_NAME,
             "icon_url": absolute_site_logo_url(),
             "attachments": [
                 {
                     "color": "good" if flip.new_status == "up" else "danger",
-                    "fallback": f'The check "{name}" is {flip.new_status.upper()}.',
+                    "fallback": f'The check "{name}" is {title_status}.',
                     "mrkdwn_in": ["fields"],
-                    "title": f"“{name}” is {flip.new_status.upper()}.",
+                    "title": f"“{name}” is {title_status}.",
                     "title_link": check.cloaked_url(),
                     "text": f"Reason: {flip.reason_long()}." if flip.reason else None,
                     "fields": fields,

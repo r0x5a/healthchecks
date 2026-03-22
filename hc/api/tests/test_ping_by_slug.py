@@ -48,6 +48,13 @@ class PingBySlugTestCase(BaseTestCase):
         ping = Ping.objects.get()
         self.assertEqual(ping.kind, "fail")
 
+    def test_push_endpoint_works(self) -> None:
+        r = self.client.get(self.url + "/push")
+        self.assertEqual(r.status_code, 200)
+
+        ping = Ping.objects.get()
+        self.assertEqual(ping.kind, "push")
+
     def test_start_endpoint_works(self) -> None:
         r = self.client.get(self.url + "/start")
         self.assertEqual(r.status_code, 200)

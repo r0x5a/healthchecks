@@ -75,6 +75,17 @@ class NotifySmsTestCase(BaseTestCase):
         payload = mock_post.call_args.kwargs["data"]
         self.assertIn("received a failure signal", payload["Body"])
 
+    @override_settings(TWILIO_FROM="+000", TWILIO_MESSAGING_SERVICE_SID=None)
+    @patch("hc.api.transports.curl.request", autospec=True)
+    def test_it_handles_reason_push(self, mock_post: Mock) -> None:
+        mock_post.return_value.status_code = 200
+
+        self.flip.reason = "push"
+        self.channel.notify(self.flip)
+
+        payload = mock_post.call_args.kwargs["data"]
+        self.assertIn("received a push signal", payload["Body"])
+
     @override_settings(TWILIO_ACCOUNT=None)
     def test_it_requires_twilio_configuration(self) -> None:
         self.channel.notify(self.flip)

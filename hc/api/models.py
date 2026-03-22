@@ -41,7 +41,12 @@ NEVER = datetime(3000, 1, 1, tzinfo=timezone.utc)
 CHECK_KINDS = (("simple", "Simple"), ("cron", "Cron"), ("oncalendar", "OnCalendar"))
 # max time between start and ping where we will consider both events related:
 MAX_DURATION = td(hours=72)
-REASONS = (("", "Unknown"), ("timeout", "Timeout"), ("fail", "Fail signal"))
+REASONS = (
+    ("", "Unknown"),
+    ("timeout", "Timeout"),
+    ("fail", "Fail signal"),
+    ("push", "Push signal"),
+)
 
 
 TRANSPORTS: dict[str, tuple[str, type[transports.Transport] | str]] = {
@@ -479,6 +484,7 @@ class Check(models.Model):
         # There's a possible race condition where the "sendalerts" command sees
         # the updated Check object before the Ping object is created.
         # To avoid this, put both operations inside a transaction:
+        notify_push = False
         with transaction.atomic():
             # Acquire a lock. Without locking, on MariaDB, concurrent pings can
             # lead to a deadlock
@@ -510,11 +516,14 @@ class Check(models.Model):
                         # - "fail" event, regardless of rid mismatch
                         self.last_start = None
 
-                new_status = "down" if action == "fail" else "up"
-                if self.status != new_status:
-                    reason = "fail" if action == "fail" else ""
-                    self.create_flip(new_status, reason=reason)
-                    self.status = new_status
+                if action == "push":
+                    notify_push = True
+                else:
+                    new_status = "down" if action == "fail" else "up"
+                    if self.status != new_status:
+                        reason = "fail" if action == "fail" else ""
+                        self.create_flip(new_status, reason=reason)
+                        self.status = new_status
 
             self.alert_after = self.going_down_after()
             self.n_pings = models.F("n_pings") + 1
@@ -525,7 +534,7 @@ class Check(models.Model):
             ping = Ping(owner=self)
             ping.n = self.n_pings
             ping.created = frozen_now
-            if action in ("start", "fail", "ign", "log"):
+            if action in ("start", "fail", "push", "ign", "log"):
                 ping.kind = action
 
             ping.remote_addr = remote_addr
@@ -545,6 +554,15 @@ class Check(models.Model):
         # can potentially take a long time:
         if ping.object_size:
             put_object(self.code, ping.n, body)
+
+        if notify_push:
+            push_flip = Flip(owner=self)
+            push_flip.created = ping.created
+            push_flip.old_status = self.status
+            push_flip.new_status = "down"
+            push_flip.reason = "push"
+            for ch in push_flip.select_channels():
+                ch.notify(push_flip)
 
         # Every 100 received pings, prune old pings and notifications:
         if self.n_pings % 100 == 0:
@@ -765,12 +783,14 @@ class Ping(models.Model):
             if self.exitstatus:
                 return f"Exit status {self.exitstatus}"
             return "Failure"
+        if self.kind == "push":
+            return "Push"
         if self.kind == "start":
             return "Start"
         if self.kind == "log":
             return "Log"
 
-        # If it's not ign, fail, start, or log, the only remaining option
+        # If it's not ign, fail, push, start, or log, the only remaining option
         # is None (success). This assert makes sure we are not reporting invalid,
         # unexpected values as success by accident.
         assert self.kind is None
@@ -1334,6 +1354,8 @@ class Flip(models.Model):
             return "success signal did not arrive on time, grace time passed"
         if self.reason == "fail":
             return "received a failure signal"
+        if self.reason == "push":
+            return "received a push signal"
         return None
 
 

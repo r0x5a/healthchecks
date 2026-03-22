@@ -96,6 +96,35 @@ class NotifyDiscordTestCase(BaseTestCase):
         self.assertEqual(fields["Last Ping"], "Failure, 10 minutes ago")
 
     @patch("hc.api.transports.curl.request", autospec=True)
+    def test_it_handles_reason_push(self, mock_post: Mock) -> None:
+        self._setup_data("https://example.org")
+        mock_post.return_value.status_code = 200
+
+        self.flip.reason = "push"
+        self.channel.notify(self.flip)
+        assert Notification.objects.count() == 1
+
+        attachment = mock_post.call_args.kwargs["json"]["attachments"][0]
+        self.assertEqual(attachment["fallback"], "The check \"foo\" is SEEKING ATTENTION.")
+        self.assertEqual(attachment["title"], "“foo” is SEEKING ATTENTION.")
+        self.assertEqual(attachment["text"], "Reason: received a push signal.")
+
+    @patch("hc.api.transports.curl.request", autospec=True)
+    def test_it_handles_last_ping_push(self, mock_post: Mock) -> None:
+        self._setup_data("123")
+        mock_post.return_value.status_code = 200
+
+        self.ping.kind = "push"
+        self.ping.save()
+
+        self.channel.notify(self.flip)
+        assert Notification.objects.count() == 1
+
+        attachment = mock_post.call_args.kwargs["json"]["attachments"][0]
+        fields = {f["title"]: f["value"] for f in attachment["fields"]}
+        self.assertEqual(fields["Last Ping"], "Push, 10 minutes ago")
+
+    @patch("hc.api.transports.curl.request", autospec=True)
     def test_it_disables_channel_on_404(self, mock_post: Mock) -> None:
         self._setup_data("https://example.org")
         mock_post.return_value.status_code = 404

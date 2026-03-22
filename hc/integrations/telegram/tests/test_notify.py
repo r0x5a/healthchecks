@@ -77,6 +77,18 @@ class NotifyTelegramTestCase(BaseTestCase):
         self.assertIn("received a failure signal", payload["text"])
 
     @patch("hc.api.transports.curl.request", autospec=True)
+    def test_it_handles_reason_push(self, mock_post: Mock) -> None:
+        mock_post.return_value.status_code = 200
+
+        self.flip.reason = "push"
+        self.channel.notify(self.flip)
+
+        payload = mock_post.call_args.kwargs["json"]
+        self.assertIn("is <b>SEEKING ATTENTION</b>", payload["text"])
+        self.assertIn("received a push signal", payload["text"])
+        self.assertNotIn("is <b>DOWN</b>", payload["text"])
+
+    @patch("hc.api.transports.curl.request", autospec=True)
     def test_it_shows_exitstatus(self, mock_post: Mock) -> None:
         mock_post.return_value.status_code = 200
 
@@ -90,6 +102,18 @@ class NotifyTelegramTestCase(BaseTestCase):
         self.assertIn(
             "<b>Last Ping:</b> Exit status 123, 10 minutes ago", payload["text"]
         )
+
+    @patch("hc.api.transports.curl.request", autospec=True)
+    def test_it_shows_last_ping_push(self, mock_post: Mock) -> None:
+        mock_post.return_value.status_code = 200
+
+        self.ping.kind = "push"
+        self.ping.save()
+
+        self.channel.notify(self.flip)
+
+        payload = mock_post.call_args.kwargs["json"]
+        self.assertIn("<b>Last Ping:</b> Push, 10 minutes ago", payload["text"])
 
     @patch("hc.api.transports.curl.request", autospec=True)
     def test_it_sends_to_thread(self, mock_post: Mock) -> None:

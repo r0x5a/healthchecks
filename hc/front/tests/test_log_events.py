@@ -42,7 +42,16 @@ class LogTestCase(BaseTestCase):
 
     def url(self, u: str | None = None, **kwargs: bool) -> str:
         params = {}
-        for key in ("success", "fail", "start", "log", "ign", "notification", "flip"):
+        for key in (
+            "success",
+            "fail",
+            "push",
+            "start",
+            "log",
+            "ign",
+            "notification",
+            "flip",
+        ):
             if kwargs.get(key, True):
                 params[key] = "on"
         if u:
@@ -130,6 +139,15 @@ class LogTestCase(BaseTestCase):
     def test_it_filters_success(self) -> None:
         self.client.login(username="alice@example.org", password="password")
         r = self.client.get(self.url(success=False))
+        self.assertNotContains(r, "hello world")
+        self.assertContains(r, "Sent an email to alice@example.org", status_code=200)
+
+    def test_it_filters_push(self) -> None:
+        self.ping.kind = "push"
+        self.ping.save()
+
+        self.client.login(username="alice@example.org", password="password")
+        r = self.client.get(self.url(push=False))
         self.assertNotContains(r, "hello world")
         self.assertContains(r, "Sent an email to alice@example.org", status_code=200)
 

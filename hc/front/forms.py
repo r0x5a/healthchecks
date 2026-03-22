@@ -184,6 +184,7 @@ class LogFiltersForm(forms.Form):
     end = forms.FloatField(min_value=1262296800, max_value=1893448800, required=False)
     success = forms.BooleanField(required=False)
     fail = forms.BooleanField(required=False)
+    push = forms.BooleanField(required=False)
     start = forms.BooleanField(required=False)
     log = forms.BooleanField(required=False)
     ign = forms.BooleanField(required=False)
@@ -201,7 +202,16 @@ class LogFiltersForm(forms.Form):
         return None
 
     def kinds(self) -> tuple[str, ...]:
-        kind_keys = ("success", "fail", "start", "log", "ign", "notification", "flip")
+        kind_keys = (
+            "success",
+            "fail",
+            "push",
+            "start",
+            "log",
+            "ign",
+            "notification",
+            "flip",
+        )
         return tuple(key for key in kind_keys if self.cleaned_data[key])
 
 
